@@ -837,6 +837,8 @@ var adFilter="All";
   onFsChange();
  }
  function enterFs(){
+  /* Inside the Android app's WebView, skip the native Fullscreen API entirely and use the page's own fullscreen mode. */
+  if(/appassets\.androidplatform\.net$/.test(location.hostname)||/; wv\)/.test(navigator.userAgent)){setFallbackFs(true);return;}
   var req=box.requestFullscreen||box.webkitRequestFullscreen;
   if(req){
    try{
