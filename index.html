@@ -206,6 +206,22 @@ input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);
 .ad-prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.22);z-index:2;pointer-events:none}
 .ad-prog span{display:block;height:100%;width:0;background:#ff0033}
 @media(max-width:640px){.reel-bot p{display:none}.yt-upnext{bottom:78px}}
+/* --- fullscreen + orientation fixes --- */
+.yt-upnext{bottom:auto;top:52px}
+@media(max-width:640px){.yt-upnext{bottom:auto;top:52px}}
+@media(orientation:landscape) and (max-height:560px){
+ .reel-box{aspect-ratio:auto;height:calc(100vh - 76px);height:calc(100svh - 76px);min-height:240px;max-height:none}
+ .reel-bot p{display:none}
+}
+.reel-box:fullscreen,.reel-box.is-fs{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;border:0!important;border-radius:0!important;background:#000;z-index:2147483000}
+.reel-box.is-fs{width:100vw!important;height:100vh!important;height:100dvh!important}
+.reel-box:-webkit-full-screen{width:100%!important;height:100%!important;max-height:none!important;aspect-ratio:auto!important;border-radius:0!important}
+.reel-box:fullscreen .reel-video,.reel-box.is-fs .reel-video{object-fit:contain;background:#000}
+.reel-box:fullscreen .reel-top,.reel-box.is-fs .reel-top{top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right))}
+.reel-box:fullscreen .yt-upnext,.reel-box.is-fs .yt-upnext{top:calc(max(12px,env(safe-area-inset-top)) + 40px);right:max(14px,env(safe-area-inset-right))}
+.reel-box:fullscreen .reel-bot,.reel-box.is-fs .reel-bot{padding:0 max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+html.reel-fs,html.reel-fs body{overflow:hidden}
+html.reel-fs .view.active{animation:none}
 .reel-tag{display:inline-block;background:var(--gold);color:#1a1405;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 10px;border-radius:99px;margin-bottom:6px}
 .reel-tag:empty{display:none}
 .ad-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:34px 0 16px}
@@ -634,7 +650,7 @@ var adFilter="All";
   snd.setAttribute("aria-pressed",soundOn?"true":"false");
   snd.setAttribute("aria-label",soundOn?"Mute sound":"Unmute sound");
  }
- function reelVisible(){return !!box&&box.offsetParent!==null&&!document.hidden}
+ function reelVisible(){return !!box&&(box.offsetParent!==null||box.getClientRects().length>0)&&!document.hidden}
  function alignAudio(force){
   if(!audioEl)return;
   var ad=audioEl.duration;
@@ -801,12 +817,51 @@ var adFilter="All";
   syncButtons();
   syncAudio();
  };
- $("reelFull").onclick=function(){
-  try{
-   if(!document.fullscreenElement&&box.requestFullscreen)box.requestFullscreen();
-   else if(document.exitFullscreen)document.exitFullscreen();
-  }catch(e){}
- };
+ var fsFallback=false;
+ function reelIsFs(){return !!(document.fullscreenElement||document.webkitFullscreenElement)||fsFallback}
+ function onFsChange(){
+  var on=reelIsFs();
+  document.documentElement.classList.toggle("reel-fs",on);
+  $("reelFull").setAttribute("aria-pressed",on?"true":"false");
+  $("reelFull").setAttribute("aria-label",on?"Exit fullscreen":"Enter fullscreen");
+  drawFrame(16);
+  setTimeout(function(){drawFrame(16);if(!on)try{box.scrollIntoView({block:"center"})}catch(e){}},120);
+ }
+ /* Pseudo-fullscreen: used when the Fullscreen API is refused (Android WebView
+    without onShowCustomView, some in-app browsers). Pure CSS, works in any orientation. */
+ function setFallbackFs(on){
+  if(fsFallback===on)return;
+  fsFallback=on;
+  box.classList.toggle("is-fs",on);
+  if(on){try{history.pushState({reelFs:1},"")}catch(e){}}
+  onFsChange();
+ }
+ function enterFs(){
+  var req=box.requestFullscreen||box.webkitRequestFullscreen;
+  if(req){
+   try{
+    var p=req.call(box);
+    if(p&&p.catch)p.catch(function(){setFallbackFs(true)});
+    setTimeout(function(){if(!reelIsFs())setFallbackFs(true)},400);
+    return;
+   }catch(e){}
+  }
+  setFallbackFs(true);
+ }
+ function exitFs(){
+  if(document.fullscreenElement||document.webkitFullscreenElement){
+   try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}
+  }
+  if(fsFallback){
+   if(history.state&&history.state.reelFs)history.back();else setFallbackFs(false);
+  }
+ }
+ $("reelFull").onclick=function(){reelIsFs()?exitFs():enterFs()};
+ ["fullscreenchange","webkitfullscreenchange"].forEach(function(ev){document.addEventListener(ev,onFsChange)});
+ window.addEventListener("popstate",function(){if(fsFallback)setFallbackFs(false)});
+ window.addEventListener("resize",function(){drawFrame(16)});
+ window.addEventListener("orientationchange",function(){setTimeout(function(){drawFrame(16)},250)});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&fsFallback)exitFs()});
  var scrub=$("ytScrub"),tip=$("ytTip");
  function seekAt(clientX){
   var r=scrub.getBoundingClientRect();
