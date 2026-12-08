@@ -650,7 +650,7 @@ var adFilter="All";
   snd.setAttribute("aria-pressed",soundOn?"true":"false");
   snd.setAttribute("aria-label",soundOn?"Mute sound":"Unmute sound");
  }
- function reelVisible(){return !!box&&(box.offsetParent!==null||box.getClientRects().length>0)&&!document.hidden}
+ function reelVisible(){return !!box&&(box.offsetParent!==null||box.getClientRects().length>0)&&(!document.hidden||reelIsFs())}
  function alignAudio(force){
   if(!audioEl)return;
   var ad=audioEl.duration;
